@@ -1,0 +1,52 @@
+
+networks:
+  stego-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.18.0.0/24  # фиксированная подсеть
+
+services:
+
+  receiver:
+    build: ./receiver
+    container_name: receiver
+    networks:
+      stego-net:
+        ipv4_address: 172.18.0.3  # фиксированный IP — совпадает с TARGET_IP в sender.py
+    cap_add:
+      - NET_ADMIN   # права для Scapy sniffer
+      - NET_RAW     # права для raw sockets
+    restart: "no"
+    environment:
+    - PYTHONUNBUFFERED=1
+
+  detector:
+    build: ./detector
+    container_name: detector
+    network_mode: "service:receiver"
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    restart: "no"
+    environment:
+    - PYTHONUNBUFFERED=1
+
+  sender:
+    build: ./sender
+    container_name: sender
+    networks:
+      stego-net:
+        ipv4_address: 172.18.0.2
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    depends_on:
+      - receiver   # sender стартует после receiver
+    restart: "no"
+    environment:
+    - PYTHONUNBUFFERED=1
+    tty: true
+    stdin_open: true
+    # Чтобы изменить сообщение — раскомментируй и измени:
+    # command: ["python", "sender.py", "Hello BU CS625"]
